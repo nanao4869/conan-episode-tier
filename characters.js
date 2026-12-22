@@ -94,6 +94,7 @@
   }
 
   function track(change) {
+    if (viewMode) return; // a friend's board never changes and never enters our history
     const before = snapshot();
     change();
     if (snapshot() !== before) pushHistory(before);
@@ -104,7 +105,7 @@
   let editBefore = null;
   let editPushed = false;
   function recordEdit() {
-    if (editPushed || editBefore === null) return;
+    if (viewMode || editPushed || editBefore === null) return;
     pushHistory(editBefore);
     editPushed = true;
   }
@@ -119,6 +120,7 @@
   }
 
   function undo() {
+    if (viewMode) return; // the history belongs to our own board, not the friend's one on screen
     if (!undoStack.length) return;
     redoStack.push(snapshot());
     applySnapshot(undoStack.pop());
@@ -126,6 +128,7 @@
     toast("元に戻しました");
   }
   function redo() {
+    if (viewMode) return;
     if (!redoStack.length) return;
     undoStack.push(snapshot());
     applySnapshot(redoStack.pop());
@@ -225,7 +228,11 @@
   });
   // Friend's link: replaces the view with their board (read-only). Nothing is saved over our own board -
   // save() is guarded by viewMode, so leaving view mode always restores exactly what we had.
+  // For when the board under an open dialog is swapped: the dialog's buttons point at rows that are gone.
+  const closeDialogs = () => document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+
   function enterView(board) {
+    closeDialogs();
     if (!viewMode) ownState = state;
     viewMode = true;
     state = board;
@@ -798,7 +805,7 @@
 
   tiersEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-action]");
-    if (!b) return;
+    if (!b || viewMode) return;
     const id = b.dataset.tier;
     const i = state.tiers.findIndex((t) => t.id === id);
     const act = b.dataset.action;
@@ -886,88 +893,15 @@
 
   /* ----------------------------------------------------------- image export */
 
-  async function exportImage(format = "png") {
-    const stage = document.createElement("div");
-    stage.className = "export-stage";
-    const clone = boardEl.cloneNode(true);
-    clone.removeAttribute("id");
-    clone.classList.add("exporting");
-    clone.querySelectorAll(".no-export").forEach((n) => n.remove());
-    clone.querySelectorAll(".item").forEach((n) => n.classList.remove("drag-source"));
-    clone.querySelector(".list-title").removeAttribute("contenteditable");
-    stage.append(clone);
-    document.body.append(stage);
-    try {
-      return await captureNode(clone, format);
-    } finally {
-      stage.remove();
-    }
-  }
-
-  async function captureNode(node, format, background = "#121216") {
-    const width = Math.round(node.getBoundingClientRect().width);
-    const height = Math.ceil(node.getBoundingClientRect().height);
-    const pixelRatio = Math.max(1, Math.min(2, Math.sqrt(16000000 / (width * height))));
-    const options = { pixelRatio, skipFonts: true, cacheBust: false, width, height, backgroundColor: background };
-    return format === "jpeg" ? await htmlToImage.toJpeg(node, { ...options, quality: 0.92 }) : await htmlToImage.toPng(node, options);
-  }
-
-  function dateStamp() {
-    const d = new Date();
-    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-  }
-
-  const renderImage = (btn, idleText, format = "png") => withProgress(btn, idleText, () => exportImage(format));
-
-  async function withProgress(btn, idleText, task) {
-    btn.disabled = true;
-    btn.textContent = "画像を生成中...";
-    try {
-      return await task();
-    } catch (err) {
-      console.error(err);
-      alert(
-        location.protocol === "file:"
-          ? "画像の生成に失敗しました。\n\nHTMLファイルを直接開いていると、ブラウザの制限で画像を保存できません。ローカルサーバー経由で開き直してください。"
-          : "画像の生成に失敗しました。もう一度お試しください。"
-      );
-      return null;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = idleText;
-    }
-  }
-
-  const imageName = (format) => `conan_character_tier_${dateStamp()}.${format === "jpeg" ? "jpg" : "png"}`;
-  function downloadImage(dataUrl, format, name = imageName(format)) {
-    const a = document.createElement("a");
-    a.download = name;
-    a.href = dataUrl;
-    a.click();
-  }
-
-  const FORMAT_KEY = "conanCharacterTier.format";
-  let saveFormat = "png";
-  try {
-    if (localStorage.getItem(FORMAT_KEY) === "jpeg") saveFormat = "jpeg";
-  } catch (e) { /* default to PNG */ }
-  const saveIdle = () => `画像として保存（${saveFormat === "jpeg" ? "JPEG" : "PNG"}）`;
-  const saveBtn = $("saveBtn");
-  saveBtn.textContent = saveIdle();
-
-  function applyFormat(format) {
-    saveFormat = format === "jpeg" ? "jpeg" : "png";
-    saveBtn.textContent = saveIdle();
-    document.querySelectorAll('input[name="format"]').forEach((r) => (r.checked = r.value === saveFormat));
-    try { localStorage.setItem(FORMAT_KEY, saveFormat); } catch (e) { /* not remembered, still works */ }
-  }
-  document.querySelectorAll('input[name="format"]').forEach((r) => r.addEventListener("change", () => applyFormat(r.value)));
-  document.querySelectorAll('input[name="format"]').forEach((r) => (r.checked = r.value === saveFormat));
-
-  saveBtn.addEventListener("click", async () => {
-    const format = saveFormat;
-    const dataUrl = await renderImage(saveBtn, saveIdle(), format);
-    if (dataUrl) downloadImage(dataUrl, format);
+  // the save dialog and the drawing itself are in board-save.js
+  const { dateStamp } = createBoardSave({
+    boardEl,
+    getTiers: () => state.tiers, // `state` is replaced on import, undo and in view mode
+    unit: "人",
+    storagePrefix: "conanCharacterTier",
+    filePrefix: "conan_character_tier",
+    textColorFor,
+    toast,
   });
 
   // Two ways to post, so the long board link never comes as a surprise: introduce the site (plain URL), or post the board (link with its contents).
@@ -988,7 +922,7 @@
   $("postSiteBtn").addEventListener("click", () => {
     postDlg.close();
     openIntent(SITE_TEXT, location.origin + location.pathname);
-    toast("Xの投稿画面を開きました。画像を投稿に添付する場合は、先に「画像として保存」しておいてください");
+    toast("Xの投稿画面を開きました。画像を投稿に添付する場合は、先に「画像で保存」しておいてください");
   });
   $("postBoardBtn").addEventListener("click", async () => {
     postDlg.close();
@@ -1029,7 +963,8 @@
     let raw, next;
     try {
       raw = JSON.parse(await file.text());
-      next = sanitize(raw);
+      // the Tier pages number their cards the same way, so another page's backup would load as the wrong cards
+      next = raw.app && raw.app !== EXPORT_APP ? null : sanitize(raw);
     } catch (e) {
       next = null;
     }
@@ -1116,6 +1051,21 @@
 
   titleEl.textContent = state.title;
   render();
+  // Open in two tabs: take over what the other tab saved, or the next change here would write our older board over it.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    const next = loadState();
+    if (!next) return;
+    if (viewMode) {
+      ownState = next;
+      return;
+    }
+    closeDialogs();
+    track(() => { state = next; });
+    titleEl.textContent = state.title;
+    render();
+  });
+
   openIncomingShare();
   window.addEventListener("hashchange", openIncomingShare); // a link opened while the app is already open
 })();

@@ -723,10 +723,10 @@ body.op-page.viewing .pool { height: auto; }
    Captions are dropped in the list so that more tiles fit; the episode number stays on the tile. */
 @media (max-width: 520px) {
   /* episode page only - was unscoped and unintentionally also gave the movie/opening pages an oversized
-     (62dvh) default height at this width, instead of the 42dvh all three pages otherwise share.
+     (50dvh) default height at this width, instead of the 42dvh all three pages otherwise share.
      A fixed height (not auto+max-height) so the drag handle can freely override it inline - a max-height
      here would always win over a taller dragged height, capping the drag right back at the default size. */
-  body:not(.op-page):not(.mv-page) .pool { height: 62vh; height: 62dvh; max-height: none; }
+  body:not(.op-page):not(.mv-page) .pool { height: 50vh; height: 50dvh; max-height: none; }
   /* no max-height here (there used to be one, capped to ~4.25 rows): that fought the drag-to-resize handle,
      since the grid could never grow past its own cap even when #pool was dragged taller. Without it, the
      grid just naturally fills whatever room #pool actually has (same flex shrink-to-fit as every other
@@ -839,7 +839,46 @@ body.chars-page .tier-items { gap: 6px; padding: 3px; align-content: center; min
 .save-rows-head { margin-right: 40px; }
 body:not(.op-page) #detailDialog #dAnimeBox, body:not(.op-page) #detailDialog #dCharsBox { margin-top: 14px; }
 body:not(.op-page) #detailDialog #dCharsLabel { margin: 0 0 6px; font-size: 11px; }
-body:not(.op-page) #detailDialog .chips { margin-top: 16px; }
+#detailDialog .chips { margin-top: 16px; }
 body:not(.op-page) #detailDialog #dMemoBox { margin-top: 14px; }
-body:not(.op-page) #filterDialog .dlg-grid, body:not(.op-page) #filterDialog .age-group { margin-top: 12px; }
-body:not(.op-page) #tierDialog .swatches { margin-top: 12px; }
+#filterDialog .dlg-grid, #filterDialog .age-group { margin-top: 12px; }
+#tierDialog .swatches { margin-top: 12px; }
+
+.save-format { margin-top: 12px; }
+#filterDialog .dlg-grid > .age-group { margin-top: 0; align-self: center; }
+body.op-page .pool-filters #sortBtn { margin-left: auto; }
+
+/* a saved image always has the same card size, whatever the device or the S/M/L setting: the rules for narrow
+   screens and for S/M/L set --tile / --item-h on elements around or inside the board, so both are pinned here */
+body.op-page .board.exporting, body.op-page .board.exporting .tier-items { --tile: 112px; --item-h: 96px; }
+body.chars-page .board.exporting, body.chars-page .board.exporting .tier-items { --tile: 92px; --item-h: 116px; }
+
+body:not(.op-page):not(.mv-page) .board.exporting { --item-h: 80px; }
+body:not(.op-page):not(.mv-page)[data-mode="title"] .board.exporting { --item-h: 110px; }
+body .board.exporting .list-title { font-size: 22px; }
+
+/* phones: one-line page title, at most two lines of buttons, and a compact list header, so the board gets the room */
+@media (max-width: 520px) {
+  .site-header { padding: 9px 12px 7px; }
+  .site-header h1 { font-size: min(16px, 3.9vw); white-space: nowrap; }
+  .site-header .beta { font-size: 11px; padding: 0 6px; margin-left: 2px; }
+  .toolbar { gap: 8px; margin-bottom: 8px; }
+  .toolbar-left:not(:has(*)) { display: none; }
+  .toolbar-left, .toolbar-actions { gap: 6px; }
+  .toolbar .seg span { padding: 6px 7px; font-size: 12px; }
+  .toolbar .btn { padding: 6px 12px; font-size: 13px; }
+  body:not(.op-page):not(.mv-page) .toolbar { justify-content: flex-start; gap: 6px; }
+  body:not(.op-page):not(.mv-page) .toolbar-left, body:not(.op-page):not(.mv-page) .toolbar-actions { display: contents; }
+  .board:not(.exporting) .list-title { font-size: min(16px, 4.1vw); margin-bottom: 6px; }
+  .pool-title { margin-bottom: 6px; }
+  #poolHead { padding-top: 24px; }
+  body:not(.op-page):not(.mv-page) .pool:not(.is-min) #poolHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  body:not(.op-page):not(.mv-page) .pool:not(.is-min) .pool-title { flex: 0 0 100%; margin: 0; }
+  body:not(.op-page):not(.mv-page) .pool:not(.is-min) .pool-filters { flex: 1 1 120px; }
+  body:not(.op-page):not(.mv-page) .pool:not(.is-min) .pool-filters input { width: 100%; }
+  body:not(.op-page):not(.mv-page) .pool:not(.is-min) .pool-char-row { display: contents; }
+  body:not(.op-page):not(.mv-page) .pool:not(.is-min) .char-chips:not(:empty) { flex: 0 0 100%; order: 1; }
+  body:not(.op-page):not(.mv-page) .pool:not(.is-min) .char-chips:empty { display: none; }
+  /* with the video open, the song list still needs room below it */
+  body.op-page:not(.viewing) .pool:has(.yt-wrap:not(.is-hidden)) { height: 62vh; height: 62dvh; }
+}

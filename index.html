@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1.19.0">
+<link rel="stylesheet" href="style.css?v=1.20.0">
 </head>
 <body data-mode="title">
 
@@ -48,10 +48,6 @@
     </button>
     </div>
     <div class="toolbar-actions">
-      <div class="seg" role="radiogroup" aria-label="保存する画像の形式">
-        <label><input type="radio" name="format" value="png" checked><span>PNG</span></label>
-        <label><input type="radio" name="format" value="jpeg"><span>JPEG</span></label>
-      </div>
       <button type="button" class="btn btn-primary" id="saveBtn">画像で保存</button>
       <button type="button" class="btn btn-x" id="postXBtn">Xに投稿</button>
     </div>
@@ -154,7 +150,7 @@
 
 <footer class="site-footer">
   <p>名探偵コナン © 青山剛昌／小学館。非公式のファンツールです。 <button type="button" class="link-btn" id="aboutBtn">このサイトについて</button></p>
-  <p class="version">Ver 1.19.0</p>
+  <p class="version">Ver 1.20.0</p>
 </footer>
 
 <!-- このサイトについて -->
@@ -463,6 +459,10 @@
       <option value="9">9枚に分ける</option>
       <option value="10">10枚に分ける</option>
     </select>
+    <div class="seg seg-dlg save-format" role="radiogroup" aria-label="保存する画像の形式">
+      <label><input type="radio" name="format" value="png" checked><span>PNG</span></label>
+      <label><input type="radio" name="format" value="jpeg"><span>JPEG</span></label>
+    </div>
     <p class="save-hint" id="saveHint"></p>
     <button type="button" class="btn btn-primary dlg-done" id="saveGoBtn">保存する</button>
   </div>
@@ -471,7 +471,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js"></script>
-<script src="data/episodes.js?v=1.19.0"></script>
-<script src="script.js?v=1.19.0"></script>
+<script src="data/episodes.js?v=1.20.0"></script>
+<script src="script.js?v=1.20.0"></script>
 </body>
 </html>

@@ -154,6 +154,7 @@
 
   // Runs a change and records it for undo, unless it changed nothing (e.g. dropping a tile where it already was).
   function track(change) {
+    if (viewMode) return; // a friend's board never changes and never enters our history
     const before = snapshot();
     change();
     if (snapshot() !== before) pushHistory(before);
@@ -165,7 +166,7 @@
   let editBefore = null;
   let editPushed = false;
   function recordEdit() {
-    if (editPushed || editBefore === null) return;
+    if (viewMode || editPushed || editBefore === null) return;
     pushHistory(editBefore);
     editPushed = true;
   }
@@ -250,6 +251,7 @@
     try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seenSet])); } catch (e) { /* not remembered, still works */ }
   }
   function setSeen(no, on) {
+    try { seenSet = new Set(JSON.parse(localStorage.getItem(SEEN_KEY)) || []); } catch (e) { /* keep ours */ } // another tab may have just added one
     if (on) seenSet.add(no);
     else seenSet.delete(no);
     saveSeen();
@@ -1834,7 +1836,7 @@
     // The image is never saved or attached automatically. The link is prebuilt (shareLinkNow is instant when the cache
     // is fresh), so window.open still happens inside the click.
     openIntent(SHARE_TEXT, (await shareLinkNow()) || pageUrl());
-    toast("Xの投稿画面を開きました。画像は「画像として保存」で保存して添付してください");
+    toast("Xの投稿画面を開きました。画像は「画像で保存」で保存して添付してください");
   });
 
   /* ------------------------------------------------------ export / import */
@@ -1872,7 +1874,8 @@
     let next;
     try {
       raw = JSON.parse(await file.text());
-      next = sanitize(raw);
+      // the Tier pages number their cards the same way, so another page's backup would load as the wrong cards
+      next = raw.app && raw.app !== EXPORT_APP ? null : sanitize(raw);
     } catch (e) {
       next = null;
     }
@@ -2881,7 +2884,11 @@
     renderStats();
   });
 
+  // For when the board under an open dialog is swapped: the dialog's buttons point at rows that are gone.
+  const closeDialogs = () => document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+
   function enterView(board, name) {
+    closeDialogs();
     if (!viewMode) ownState = state;
     viewMode = true;
     state = { ...board, mode: ownState.mode, notes: ownState.notes }; // keep the viewer's own display setting and memos (memos are about the episode, not whose board is shown)
@@ -3036,6 +3043,28 @@
   syncModeRadios();
   render();
   renderCharChips();
+  // Open in two tabs: take over what the other tab saved, or the next change here would write our older board over it.
+  window.addEventListener("storage", (e) => {
+    if (e.key === SEEN_KEY) {
+      try { seenSet = new Set(JSON.parse(e.newValue) || []); } catch (err) { return; }
+      itemCache.forEach((el, no) => el.classList.toggle("is-seen", seenSet.has(no)));
+      return render();
+    }
+    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    const next = loadState();
+    if (!next) return;
+    if (viewMode) {
+      ownState = next;
+      return;
+    }
+    closeDialogs();
+    track(() => { state = next; });
+    titleEl.textContent = state.title;
+    syncModeRadios();
+    render();
+    refreshAllItems();
+  });
+
   openIncomingShare();
   window.addEventListener("hashchange", openIncomingShare); // a link opened while the app is already open
 })();

@@ -27,6 +27,7 @@
     try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seenSet])); } catch (e) { /* not remembered, still works */ }
   }
   function setSeen(no, on) {
+    try { seenSet = new Set(JSON.parse(localStorage.getItem(SEEN_KEY)) || []); } catch (e) { /* keep ours */ } // another tab may have just added one
     if (on) seenSet.add(no);
     else seenSet.delete(no);
     saveSeen();
@@ -144,6 +145,7 @@
   }
 
   function track(change) {
+    if (viewMode) return; // a friend's board never changes and never enters our history
     const before = snapshot();
     change();
     if (snapshot() !== before) pushHistory(before);
@@ -154,7 +156,7 @@
   let editBefore = null;
   let editPushed = false;
   function recordEdit() {
-    if (editPushed || editBefore === null) return;
+    if (viewMode || editPushed || editBefore === null) return;
     pushHistory(editBefore);
     editPushed = true;
   }
@@ -169,6 +171,7 @@
   }
 
   function undo() {
+    if (viewMode) return; // the history belongs to our own board, not the friend's one on screen
     if (!undoStack.length) return;
     redoStack.push(snapshot());
     applySnapshot(undoStack.pop());
@@ -176,6 +179,7 @@
     toast("元に戻しました");
   }
   function redo() {
+    if (viewMode) return;
     if (!redoStack.length) return;
     undoStack.push(snapshot());
     applySnapshot(redoStack.pop());
@@ -285,7 +289,11 @@
   });
   // Friend's link: replaces the view with their board (read-only). Nothing is saved over our own board -
   // save() is guarded by viewMode, so leaving view mode always restores exactly what we had.
+  // For when the board under an open dialog is swapped: the dialog's buttons point at rows that are gone.
+  const closeDialogs = () => document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+
   function enterView(board) {
+    closeDialogs();
     if (!viewMode) ownState = state;
     viewMode = true;
     state = board;
@@ -297,6 +305,7 @@
     const hasOwn = ownState.tiers.some((t) => t.items.length);
     $("viewExitBtn").textContent = hasOwn ? "自分の表に戻る" : "自分の表を作る";
     $("viewBanner").hidden = false;
+    applyVideoPref();
     render();
     window.scrollTo(0, 0);
   }
@@ -309,6 +318,7 @@
     titleEl.contentEditable = "true";
     titleEl.textContent = state.title;
     $("viewBanner").hidden = true;
+    if (playingNo == null) applyVideoPref(); // a song started while viewing keeps its video
     render();
   }
   $("viewExitBtn").addEventListener("click", exitView);
@@ -575,7 +585,7 @@
   const ageInputEl = $("ageInput");
   const ageNoteEl = $("ageNote");
   function syncAgeNote() {
-    ageNoteEl.textContent = birthYear != null ? `生まれ年：${birthYear}年ごろ` : "当時の年齢が分かります";
+    ageNoteEl.textContent = birthYear != null ? `生まれ年：${birthYear}年ごろ` : "";
   }
   if (birthYear != null) ageInputEl.value = new Date().getFullYear() - birthYear;
   syncAgeNote();
@@ -654,6 +664,17 @@
     renderPool();
   });
 
+  // Everything but the search box is in one dialog (same as the episode page); the button shows how many are on.
+  const filterBtn = $("filterBtn");
+  filterBtn.addEventListener("click", () => $("filterDialog").showModal());
+  $("filterResetBtn").addEventListener("click", () => {
+    artistFilterEl.value = eraFilterEl.value = kindFilterEl.value = "";
+    seenFilter = "off";
+    seenFilterBtn.textContent = SEEN_FILTER_LABEL.off;
+    seenFilterBtn.classList.remove("is-active");
+    renderPool();
+  });
+
   function renderPool() {
     const scrollTop = poolGrid.scrollTop; // replaceChildren() below would otherwise reset the list's scroll to the top
     const placed = new Set();
@@ -663,6 +684,9 @@
     const kind = kindFilterEl.value;
     const q = norm(qEl.value.trim());
     const filtering = artist || era || kind || seenFilter !== "off" || q;
+    const active = [artist, era, kind, seenFilter !== "off"].filter(Boolean).length;
+    filterBtn.textContent = `絞り込み${active ? `（${active}）` : ""}`;
+    filterBtn.classList.toggle("is-active", active > 0);
     const passes = (s) =>
       (!artist || s.artist === artist) &&
       (!era || ERA.get(s.no) === era) &&
@@ -1065,7 +1089,7 @@
 
   tiersEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-action]");
-    if (!b) return;
+    if (!b || viewMode) return;
     const id = b.dataset.tier;
     const i = state.tiers.findIndex((t) => t.id === id);
     const act = b.dataset.action;
@@ -1153,88 +1177,15 @@
 
   /* ----------------------------------------------------------- image export */
 
-  async function exportImage(format = "png") {
-    const stage = document.createElement("div");
-    stage.className = "export-stage";
-    const clone = boardEl.cloneNode(true);
-    clone.removeAttribute("id");
-    clone.classList.add("exporting");
-    clone.querySelectorAll(".no-export").forEach((n) => n.remove());
-    clone.querySelectorAll(".item").forEach((n) => n.classList.remove("drag-source", "op-playing"));
-    clone.querySelector(".list-title").removeAttribute("contenteditable");
-    stage.append(clone);
-    document.body.append(stage);
-    try {
-      return await captureNode(clone, format);
-    } finally {
-      stage.remove();
-    }
-  }
-
-  async function captureNode(node, format, background = "#121216") {
-    const width = Math.round(node.getBoundingClientRect().width);
-    const height = Math.ceil(node.getBoundingClientRect().height);
-    const pixelRatio = Math.max(1, Math.min(2, Math.sqrt(16000000 / (width * height))));
-    const options = { pixelRatio, skipFonts: true, cacheBust: false, width, height, backgroundColor: background };
-    return format === "jpeg" ? await htmlToImage.toJpeg(node, { ...options, quality: 0.92 }) : await htmlToImage.toPng(node, options);
-  }
-
-  function dateStamp() {
-    const d = new Date();
-    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-  }
-
-  const renderImage = (btn, idleText, format = "png") => withProgress(btn, idleText, () => exportImage(format));
-
-  async function withProgress(btn, idleText, task) {
-    btn.disabled = true;
-    btn.textContent = "画像を生成中...";
-    try {
-      return await task();
-    } catch (err) {
-      console.error(err);
-      alert(
-        location.protocol === "file:"
-          ? "画像の生成に失敗しました。\n\nHTMLファイルを直接開いていると、ブラウザの制限で画像を保存できません。ローカルサーバー経由で開き直してください。"
-          : "画像の生成に失敗しました。もう一度お試しください。"
-      );
-      return null;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = idleText;
-    }
-  }
-
-  const imageName = (format) => `conan_opening_tier_${dateStamp()}.${format === "jpeg" ? "jpg" : "png"}`;
-  function downloadImage(dataUrl, format, name = imageName(format)) {
-    const a = document.createElement("a");
-    a.download = name;
-    a.href = dataUrl;
-    a.click();
-  }
-
-  const FORMAT_KEY = "conanOpeningTier.format";
-  let saveFormat = "png";
-  try {
-    if (localStorage.getItem(FORMAT_KEY) === "jpeg") saveFormat = "jpeg";
-  } catch (e) { /* default to PNG */ }
-  const saveIdle = () => `画像として保存（${saveFormat === "jpeg" ? "JPEG" : "PNG"}）`;
-  const saveBtn = $("saveBtn");
-  saveBtn.textContent = saveIdle();
-
-  function applyFormat(format) {
-    saveFormat = format === "jpeg" ? "jpeg" : "png";
-    saveBtn.textContent = saveIdle();
-    document.querySelectorAll('input[name="format"]').forEach((r) => (r.checked = r.value === saveFormat));
-    try { localStorage.setItem(FORMAT_KEY, saveFormat); } catch (e) { /* not remembered, still works */ }
-  }
-  document.querySelectorAll('input[name="format"]').forEach((r) => r.addEventListener("change", () => applyFormat(r.value)));
-  document.querySelectorAll('input[name="format"]').forEach((r) => (r.checked = r.value === saveFormat));
-
-  saveBtn.addEventListener("click", async () => {
-    const format = saveFormat;
-    const dataUrl = await renderImage(saveBtn, saveIdle(), format);
-    if (dataUrl) downloadImage(dataUrl, format);
+  // the save dialog and the drawing itself are in board-save.js
+  const { dateStamp } = createBoardSave({
+    boardEl,
+    getTiers: () => state.tiers, // `state` is replaced on import, undo and in view mode
+    unit: "曲",
+    storagePrefix: "conanOpeningTier",
+    filePrefix: "conan_opening_tier",
+    textColorFor,
+    toast,
   });
 
   // Two ways to post, so the long board link never comes as a surprise: introduce the site (plain URL), or post the board (link with its contents).
@@ -1255,7 +1206,7 @@
   $("postSiteBtn").addEventListener("click", () => {
     postDlg.close();
     openIntent(SITE_TEXT, location.origin + location.pathname);
-    toast("Xの投稿画面を開きました。画像を投稿に添付する場合は、先に「画像として保存」しておいてください");
+    toast("Xの投稿画面を開きました。画像を投稿に添付する場合は、先に「画像で保存」しておいてください");
   });
   $("postBoardBtn").addEventListener("click", async () => {
     postDlg.close();
@@ -1296,7 +1247,8 @@
     let raw, next;
     try {
       raw = JSON.parse(await file.text());
-      next = sanitize(raw);
+      // the Tier pages number their cards the same way, so another page's backup would load as the wrong cards
+      next = raw.app && raw.app !== EXPORT_APP ? null : sanitize(raw);
     } catch (e) {
       next = null;
     }
@@ -1368,6 +1320,7 @@
   function playSong(no) {
     const s = BY_NO.get(no);
     if (!s || !ytReady) return;
+    if (videoPref() !== "1") setVideoHidden(false);
     if (s.start != null) {
       if (ytMode !== "reel") {
         // loadVideoById() is asynchronous (it has to buffer the new video first), so a seekTo() called
@@ -1396,12 +1349,21 @@
   function setVideoHidden(hidden) {
     ytWrap.classList.toggle("is-hidden", hidden);
     ytHideBtn.textContent = hidden ? "動画を表示" : "動画を隠す";
-    try { localStorage.setItem(YT_HIDE_KEY, hidden ? "1" : "0"); } catch (e) { /* not remembered, still works */ }
   }
-  ytHideBtn.addEventListener("click", () => setVideoHidden(!ytWrap.classList.contains("is-hidden")));
-  let hideVideoPref = false;
-  try { hideVideoPref = localStorage.getItem(YT_HIDE_KEY) === "1"; } catch (e) { /* default to shown */ }
-  setVideoHidden(hideVideoPref);
+  // On phones the video leaves no room for the song list, so it stays folded until a song is played or it is opened.
+  // Phones have their own key: the old one was written on every visit, so it doesn't tell what the user chose.
+  const phoneMq = matchMedia("(max-width: 520px)");
+  const videoKey = () => YT_HIDE_KEY + (phoneMq.matches ? ".phone" : "");
+  const videoPref = () => {
+    try { return localStorage.getItem(videoKey()); } catch (e) { return null; }
+  };
+  ytHideBtn.addEventListener("click", () => {
+    const hidden = !ytWrap.classList.contains("is-hidden");
+    setVideoHidden(hidden);
+    try { localStorage.setItem(videoKey(), hidden ? "1" : "0"); } catch (e) { /* not remembered, still works */ }
+  });
+  const applyVideoPref = () => setVideoHidden(videoPref() === "1" || (phoneMq.matches && !viewMode && videoPref() === null));
+  applyVideoPref();
 
   const ytPlayPauseBtn = $("ytPlayPause");
   function setPlayPauseIcon(playing) {
@@ -1508,6 +1470,26 @@
 
   titleEl.textContent = state.title;
   render();
+  // Open in two tabs: take over what the other tab saved, or the next change here would write our older board over it.
+  window.addEventListener("storage", (e) => {
+    if (e.key === SEEN_KEY) {
+      try { seenSet = new Set(JSON.parse(e.newValue) || []); } catch (err) { return; }
+      itemCache.forEach((el, no) => el.classList.toggle("op-seen", seenSet.has(no)));
+      return render();
+    }
+    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    const next = loadState();
+    if (!next) return;
+    if (viewMode) {
+      ownState = next;
+      return;
+    }
+    closeDialogs();
+    track(() => { state = next; });
+    titleEl.textContent = state.title;
+    render();
+  });
+
   openIncomingShare();
   window.addEventListener("hashchange", openIncomingShare); // a link opened while the app is already open
 })();

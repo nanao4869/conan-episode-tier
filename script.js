@@ -850,7 +850,12 @@
   }
 
   function updateTarget(px, py) {
-    const under = document.elementFromPoint(px, py);
+    let under = document.elementFromPoint(px, py);
+    if (!under || !under.closest(".tier, #pool")) {
+      // the card floats above the finger, so over the top row it can be outside the board: go by the finger then
+      py = drag.y;
+      under = document.elementFromPoint(px, py);
+    }
     const tier = under && under.closest(".tier");
     const pool = under && under.closest("#pool");
     if (tier) {

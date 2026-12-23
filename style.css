@@ -301,7 +301,7 @@ body.op-page .item .op-age-badge {
 
 /* ---------- dialogs ---------- */
 dialog {
-  width: min(92vw, 440px); max-height: 90vh; padding: 0; overflow: auto; overscroll-behavior: contain;
+  width: min(92vw, 440px); max-height: 90vh; max-height: 90dvh; padding: 0; overflow: auto; overscroll-behavior: contain;
   background: #202027; color: var(--text); border: 1px solid #4a4a56; border-radius: 14px;
 }
 dialog::backdrop { background: rgba(0, 0, 0, .7); }
@@ -396,7 +396,7 @@ body.op-page .board.exporting { --tile: 112px; }
   .board { padding: 10px; }
   .list-title { font-size: 18px; }
   .tier-tools { flex-basis: 34px; }
-  .icon-btn { width: 28px; }
+  .icon-btn { width: 100%; }
   .pool {
     position: sticky; top: auto; bottom: 0; z-index: 20; margin: 12px -10px 0;
     height: 42vh; height: 42dvh; max-height: none; border-radius: 14px 14px 0 0; border-bottom: 0;
@@ -445,11 +445,11 @@ dialog.dlg-wide { width: min(94vw, 600px); }
 .dlg-note { margin: -6px 0 10px; font-size: 12px; color: var(--muted); }
 
 /* ---------- memo list ---------- */
-dialog.dlg-memo { width: min(94vw, 820px); max-height: 94vh; }
+dialog.dlg-memo { width: min(94vw, 820px); max-height: 94vh; max-height: 94dvh; }
 .memo-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .memo-sort { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .memo-sort select { padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line2); background: #121216; color: var(--text); font-size: 12px; }
-.memo-list { display: grid; gap: 10px; max-height: 78vh; overflow-y: auto; }
+.memo-list { display: grid; gap: 10px; max-height: 78vh; max-height: 78dvh; overflow-y: auto; }
 .memo-row {
   display: grid; grid-template-columns: 72px 1fr; gap: 12px; padding: 10px; border: 0; border-radius: 10px;
   background: #2a2a33; color: inherit; font: inherit; text-align: left; cursor: pointer;
@@ -881,4 +881,34 @@ body .board.exporting .list-title { font-size: 22px; }
   body:not(.op-page):not(.mv-page) .pool:not(.is-min) .char-chips:empty { display: none; }
   /* with the video open, the song list still needs room below it */
   body.op-page:not(.viewing) .pool:has(.yt-wrap:not(.is-hidden)) { height: 62vh; height: 62dvh; }
+}
+
+/* phones: nothing on a card may be cut off or covered (found by touching the pages in an Android emulator) */
+@media (max-width: 520px) {
+  body.chars-page .pool-grid { --item-h: calc(var(--tile) + 18px); }
+  body.chars-page .board:not(.exporting) .ch-art { gap: 3px; padding: 4px 0; }
+  body.chars-page .board:not(.exporting) .ch-art img:not(.ch-small) { width: 100%; height: auto; max-width: 72px; }
+  body.chars-page .board:not(.exporting) .ch-name { font-size: 10.5px; }
+  /* songs: the artist name stays clear of the play button; a placed card has no "seen" mark, so its title gets the room */
+  body.op-page .pool-grid .item:has(.op-play) .op-artist, body.op-page .board:not(.exporting) .item:has(.op-play) .op-artist { padding-right: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.op-page .board:not(.exporting) .op-seen-btn { display: none; }
+  body.op-page .board:not(.exporting) .item:has(.op-play) .op-artist { padding-right: 20px; letter-spacing: 0; }
+  #detailDialog .chips { gap: 6px; }
+  #detailDialog .chips .chip { padding-left: 9px; padding-right: 9px; font-size: 13px; }
+  body.op-page .board:not(.exporting) .op-play { width: 24px; height: 24px; top: 3px; right: 3px; font-size: 11px; }
+  body.op-page .board:not(.exporting) .item:has(.op-play) .op-art { padding: 6px 4px 4px 9px; }
+  body.op-page .board:not(.exporting) .item:has(.op-play) .op-title { font-size: 12px; -webkit-line-clamp: 3; }
+}
+
+/* a phone held sideways: a bottom sheet leaves no room for any card, so the list stands beside the board */
+@media (min-width: 560px) and (max-width: 899px) and (max-height: 480px) {
+  body:not(.viewing) .workspace:not(:has(.pool.is-min)) { display: grid; grid-template-columns: minmax(0, 1fr) 42%; gap: 10px; align-items: start; }
+  body:not(.viewing) .pool:not(.is-min) {
+    top: 0; bottom: auto; height: 100vh !important; height: 100dvh !important; margin: 0 -10px 0 0; border-radius: 14px 0 0 14px; box-shadow: none;
+  }
+  .pool:not(.is-min) #poolHead { padding-top: 8px; cursor: default; touch-action: auto; }
+  .pool:not(.is-min) #poolHead::before { display: none; }
+  .yt-controls-row { display: none; }
+  .pool:not(.is-min) .pool-filters { flex-wrap: nowrap; }
+  .pool:not(.is-min) .pool-filters input { min-width: 0; }
 }

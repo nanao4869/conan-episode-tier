@@ -826,7 +826,12 @@
   }
 
   function updateTarget(px, py) {
-    const under = document.elementFromPoint(px, py);
+    let under = document.elementFromPoint(px, py);
+    if (!under || !under.closest(".tier, #pool")) {
+      // the card floats above the finger, so over the top row it can be outside the board: go by the finger then
+      py = drag.y;
+      under = document.elementFromPoint(px, py);
+    }
     const tier = under && under.closest(".tier");
     const pool = under && under.closest("#pool");
     if (tier) {
@@ -1352,7 +1357,7 @@
   }
   // On phones the video leaves no room for the song list, so it stays folded until a song is played or it is opened.
   // Phones have their own key: the old one was written on every visit, so it doesn't tell what the user chose.
-  const phoneMq = matchMedia("(max-width: 520px)");
+  const phoneMq = matchMedia("(max-width: 520px), (min-width: 560px) and (max-width: 899px) and (max-height: 480px)");
   const videoKey = () => YT_HIDE_KEY + (phoneMq.matches ? ".phone" : "");
   const videoPref = () => {
     try { return localStorage.getItem(videoKey()); } catch (e) { return null; }

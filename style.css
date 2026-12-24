@@ -146,7 +146,7 @@ body[data-mode="title"] .item .badge {
 }
 body[data-mode="title"] .item .badge { bottom: auto; top: calc(var(--tile) - 2px - 16px); }
 body[data-mode="title"] .item .cap {
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; align-content: center;
   height: 30px; padding: 2px 3px; background: #0b0b0d; color: #eee; font-size: 10px; line-height: 13px; text-align: center; word-break: break-all;
 }
 
